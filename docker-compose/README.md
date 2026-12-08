@@ -91,7 +91,10 @@ Run all commands in this guide from the `docker-compose` directory.
 
 | Variable                  | Description                                                                                      |
 | ------------------------- | ------------------------------------------------------------------------------------------------ |
-| `ENCRYPTION_KEY`          | Any random string, used to encrypt the private keys and other secrets stored in the database.    |
+| `ENCRYPTION_KEYS_1`       | Key encryption key (KEK) that protects the private keys and other secrets stored in the database. Generate it with `openssl rand -base64 32`. **Back it up separately from the database:** without it, every stored secret, including your product private keys, is unreadable for good. |
+| `ENCRYPTION_CURRENTKEYVERSION` | `1`: the KEK version used for new keys.                                                      |
+| `ENCRYPTION_ENVELOPEWRITES` | `true`: encrypt secrets with the KEK.                                                          |
+| `ENCRYPTION_KEY`          | Any random string. It only decrypts secrets written before the KEK was configured; never change it once set. |
 | `RSA_PASSPHRASE`          | Same value as `ENCRYPTION_KEY`. Deprecated; will be removed in a future release.                 |
 | `APPLICATION_LICENSE_KEY` | The license key for your on-premise Cryptlex server.                                             |
 
@@ -157,6 +160,16 @@ From the `docker-compose` directory:
 ```
 
 The script pulls the latest images and restarts the updated services; average downtime is under a minute. Check the logs afterwards with `docker compose logs -t -f`.
+
+### Turning on the KEK for an existing install
+
+Installs set up before the KEK was available keep their secrets in the older format until it is turned on. Add `ENCRYPTION_KEYS_1`, `ENCRYPTION_CURRENTKEYVERSION=1` and `ENCRYPTION_ENVELOPEWRITES=true` to `web-api.env`, keep `ENCRYPTION_KEY` and `RSA_PASSPHRASE` exactly as they are, and run `./update.sh`. The existing secrets are converted at startup. From then on, a missing or invalid KEK stops the Web API at startup.
+
+To rotate the KEK, see [Rotating a `config` KEK](../kubernetes/README.md#rotating-a-config-kek): with `ENCRYPTION_KEYS_2` and `ENCRYPTION_CURRENTKEYVERSION=2`, steps 1 and 2 are one update.
+
+### Version notes
+
+- **3.86.1: recreate personal access tokens.** From 3.86.1, personal access tokens are signed with a new algorithm. Tokens created earlier keep working until a later 3.86 release, named in its release notes, rejects them. After updating to 3.86.1, recreate your personal access tokens and update the integrations that use them. Updating from a version before 3.86.1 straight to that later release invalidates them at once. Users only need to sign in again.
 
 ## Monitoring
 
