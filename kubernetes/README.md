@@ -125,10 +125,18 @@ webApi:
   applicationName: MyCompany
   # The license key for your on-premise Cryptlex server.
   serverLicenseKey: <license-key>
-  # Any random string, used to encrypt the RSA private keys and other secrets stored in the database.
+  # Any random string. It only decrypts secrets written before encryption keys were configured
+  # (see "Encryption keys"); never change it once set.
   encryptionKey: <random-string>
   # Same value as encryptionKey. Deprecated; will be removed in a future release.
   rsaPassphrase: <random-string>
+  # Protects the private keys and other secrets stored in the database. See "Encryption keys".
+  encryption:
+    envelopeWrites: true
+    keys:
+      # Generate with `openssl rand -base64 32`, and back it up separately from the database.
+      1: <base64-key>
+    currentKeyVersion: 1
   # Sender settings so the server can send emails.
   email:
     fromAddress: support@mycompany.com
@@ -207,6 +215,9 @@ imageCredentials:
 webApi:
   databaseUrl: "postgres://<user>:<password>@<hostname>:5432/<database-name>"
   encryptionKey: "<random-string>"
+  encryption:
+    keys:
+      1: "<base64-key>"
   email:
     smtp:
       password: "<smtp-password>"
@@ -244,6 +255,91 @@ With HAProxy or NGINX and cert-manager, the chart issues Let's Encrypt staging c
 
 Open `https://<adminPortalHost>/auth/signup` in the browser and sign up. Only one account can be created on an on-premise instance.
 
+## Encryption keys
+
+The Web API encrypts the secrets it stores, such as product private keys, SAML certificates, webhook tokens and database passwords, with data keys kept in the database. A key encryption key (KEK), which is never stored in the database, encrypts those data keys.
+
+> **Back up the KEK separately from the database.** Without it, every stored secret is unreadable for good, including your product private keys, so no license could be signed again. A database backup alone is not enough to restore Cryptlex.
+
+### Providers
+
+| `webApi.encryption.provider` | KEK                                                        | Use                     |
+| ---------------------------- | ---------------------------------------------------------- | ----------------------- |
+| `config` (default)           | `webApi.encryption.keys`, by version                       | Everywhere              |
+| `aws-kms`                    | The AWS KMS key in `webApi.encryption.awsKms.keyId`        | On AWS, if you prefer KMS |
+
+With `aws-kms`, the Web API service account's IAM role needs `kms:Encrypt` and `kms:Decrypt` on the key; set `awsKms.region` if it differs from the pod's region. Protect the key from deletion and from being disabled, and turn on automatic key rotation. `awsKms.accessKey` and `awsKms.secretKey` are only needed without an IAM role.
+
+Choose the provider before the first start with `envelopeWrites: true`. Keys wrapped by one provider can't be unwrapped by the other, so don't switch providers on an install that already has data.
+
+### Turning encryption keys on for an existing install
+
+Installs set up before encryption keys were available keep their secrets in the older format until you turn them on. Keep `encryptionKey` and `rsaPassphrase` exactly as they are: they decrypt the existing secrets, which are then converted at startup.
+
+- **One replica:** add `webApi.encryption.keys` and `currentKeyVersion`, set `envelopeWrites: true`, and upgrade once.
+- **Several replicas:** upgrade three times, waiting each time until every pod runs the new configuration:
+  1. Upgrade to the new chart version with `envelopeWrites: false`.
+  2. Add `webApi.encryption.keys` and `currentKeyVersion`, still with `envelopeWrites: false`.
+  3. Set `envelopeWrites: true`.
+
+  A pod without the KEK can't read the secrets that pods with `envelopeWrites: true` have converted.
+
+Once it's on, a missing or invalid KEK stops the Web API at startup, and the account can no longer be moved to Cryptlex Cloud. [Contact us](https://cryptlex.com/contact) if you plan a move.
+
+### Rotating a `config` KEK
+
+1. Add version 2 to `webApi.encryption.keys` (`openssl rand -base64 32`), keep `currentKeyVersion: 1`, and upgrade. Wait until every pod runs it.
+2. Set `currentKeyVersion: 2` and upgrade again. With one replica, steps 1 and 2 can be one upgrade.
+3. Wait for the nightly key rotation job (02:30 UTC) to rewrap the data keys.
+4. Check that nothing is still wrapped by version 1. In the Cryptlex database, both must return 0:
+   ```sql
+   SELECT count(*) FROM "SystemDataEncryptionKeys" WHERE "KekProvider" = 'config' AND "KekId" <> '2';
+   SELECT count(*) FROM "DataEncryptionKeys" WHERE "KekProvider" = 'config' AND "KekId" <> '2';
+   ```
+5. Remove version 1 from `webApi.encryption.keys` and upgrade. Keep a copy of it for as long as you keep backups taken before the rotation: restoring one of them needs it back.
+
+## Secret stores
+
+Instead of passing secrets such as `databaseUrl` in a values file, the Web API can load them at startup from AWS Systems Manager Parameter Store or AWS Secrets Manager, using the Web API service account's IAM role:
+
+```yaml
+webApi:
+  secretStores:
+    awsParameterStore:
+      location: /cryptlex/production
+    # or
+    awsSecretsManager:
+      location: cryptlex/production/
+```
+
+Store entries are named after the Web API settings under the location, and override the values file:
+
+| Setting              | Parameter Store                              | Secrets Manager                                |
+| -------------------- | -------------------------------------------- | ---------------------------------------------- |
+| Database URL         | `/cryptlex/production/Database/Url`          | `cryptlex/production/Database/Url`             |
+| Redis URL            | `/cryptlex/production/Redis/Url`             | `cryptlex/production/Redis/Url`                |
+| KEK version 1        | `/cryptlex/production/Encryption/Keys/1`     | `cryptlex/production/Encryption/Keys/1`        |
+| Legacy encryption key | `/cryptlex/production/Encryption/Key`       | `cryptlex/production/Encryption/Key`           |
+| SMTP password        | `/cryptlex/production/Smtp/Password`         | `cryptlex/production/Smtp/Password`            |
+
+Names are case-sensitive. A Secrets Manager secret holding a JSON object is split into its keys, so `cryptlex/production/Smtp` = `{"Password": "..."}` works too. Use `SecureString` parameters in Parameter Store.
+
+The IAM role needs `ssm:GetParametersByPath` on the path (Parameter Store), or `secretsmanager:BatchGetSecretValue`, `secretsmanager:ListSecrets` and `secretsmanager:GetSecretValue` (Secrets Manager), plus `kms:Decrypt` on the key that encrypts them. If a store can't be read, or holds nothing under the location, the Web API doesn't start. Secrets are read once at startup, so restart the Web API pods after changing one.
+
+## Background worker (optional)
+
+By default, each Web API pod serves requests and also runs background jobs. Large installs can move background work to separate worker pods:
+
+```yaml
+webApi:
+  worker:
+    enabled: true
+    # 0 pauses all background work while the API keeps serving.
+    replicaCount: 1
+```
+
+Each worker pod activates your server license like a Web API pod, so it uses one more activation. For most installs the gain is small; it pays off with heavy background load.
+
 ## Configuring client libraries
 
 By default, Cryptlex SDKs send requests to `api.cryptlex.com`. Point them to your Web API endpoint instead. This is the only integration change; everything else works as described in [Using LexActivator](https://cryptlex.com/docs/node-locked-licenses/using-lexactivator).
@@ -278,6 +374,11 @@ helm show chart oci://registry-1.docker.io/cryptlex/cryptlex-enterprise --versio
 ```
 
 > **Note:** The chart pins the in-cluster PostgreSQL version. Once the database has data, moving to a newer major version requires a database migration.
+
+### Version notes
+
+- **3.86.1: recreate personal access tokens.** From 3.86.1, personal access tokens are signed with a new algorithm. Tokens created earlier keep working until a later 3.86 release, named in its release notes, rejects them. After upgrading to 3.86.1, recreate your personal access tokens and update the integrations that use them. Upgrading from a version before 3.86.1 straight to that later release invalidates them at once. Users only need to sign in again.
+- **From that later release:** if your values set `webApi.jwtSecret` or `webApi.jwtRsaPublicKey`, remove them; they are no longer used.
 
 ## Monitoring
 
