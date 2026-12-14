@@ -91,9 +91,15 @@ Run all commands in this guide from the `docker-compose` directory.
 
 | Variable                  | Description                                                                                      |
 | ------------------------- | ------------------------------------------------------------------------------------------------ |
-| `ENCRYPTION_KEY`          | Any random string, used to encrypt the private keys and other secrets stored in the database.    |
+| `ENCRYPTION_KEYS_1`       | Key encryption key (KEK): the master key that protects the private keys and other secrets stored in the database. Generate it with `openssl rand -base64 32`. **Back it up separately from the database:** without it, every stored secret, including your product private keys, is unreadable for good. |
+| `ENCRYPTION_CURRENTKEYVERSION` | `1`: the KEK version used for new keys.                                                      |
+| `ENCRYPTION_ENVELOPEWRITES` | `true`: encrypt secrets with the KEK.                                                          |
+| `ENCRYPTION_KEY`          | Any random string. It only decrypts secrets written before the KEK was configured; never change it once set. Deprecated; will be removed in a future release. |
 | `RSA_PASSPHRASE`          | Same value as `ENCRYPTION_KEY`. Deprecated; will be removed in a future release.                 |
 | `APPLICATION_LICENSE_KEY` | The license key for your on-premise Cryptlex server.                                             |
+| `DATARETENTION_ACTIVATIONEVENTS` | Optional, how long activation events are kept before they're deleted: `<n>d`, `<n>m` or `<n>y`. Default `2y`. |
+| `DATARETENTION_RELEASEDOWNLOADEVENTS` | Optional, how long release download events are kept, in the same format. Default `2y`. |
+| `DATARETENTION_SKIPPEDACTIVATIONEVENTTYPES` | Optional, set to `updated` to stop recording "updated" activation events. |
 
 Additionally, configure the `SMTP_*` and `EMAIL_*` sender settings so the server can send emails.
 
@@ -157,6 +163,11 @@ From the `docker-compose` directory:
 ```
 
 The script pulls the latest images and restarts the updated services; average downtime is under a minute. Check the logs afterwards with `docker compose logs -t -f`.
+
+### Rotating the key encryption key (KEK)
+
+1. Add `ENCRYPTION_KEYS_2` to `web-api.env` (generate it with `openssl rand -base64 32` and back it up), set `ENCRYPTION_CURRENTKEYVERSION=2`, and run `docker compose up -d`.
+2. After a few weeks, remove `ENCRYPTION_KEYS_1` and run `docker compose up -d` again. Keep a copy of it for as long as you keep backups taken before the rotation: restoring one of them needs it back.
 
 ## Monitoring
 
