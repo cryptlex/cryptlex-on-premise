@@ -19,7 +19,7 @@ flowchart TB
     api --> db[("database<br>(PostgreSQL)")]
     api --> cache[("cache<br>(Valkey)")]
     release --> api
-    release --> store[("filestore<br>(MinIO)")]
+    release --> store[("filestore<br>(MinIO (Silo))")]
 ```
 
 `docker-compose.yml` defines the following services:
@@ -33,7 +33,7 @@ flowchart TB
 | `release-server`  | Handles upload and download of releases                |
 | `database`        | PostgreSQL database storing all Cryptlex data          |
 | `cache`           | Valkey (Redis-compatible) cache                        |
-| `filestore`       | MinIO, S3-compatible object storage for release files  |
+| `filestore`       | MinIO (Silo), S3-compatible object storage for release files |
 | `reverse-proxy`   | Traefik, routes traffic and manages SSL certificates   |
 
 If you don't use [release management](https://cryptlex.com/docs/release-management/overview), you can comment out the `release-server` and `filestore` services in `docker-compose.yml`.
@@ -102,7 +102,7 @@ Additionally, configure the `SMTP_*` and `EMAIL_*` sender settings so the server
 | Variable                                 | Description                                                       |
 | ---------------------------------------- | ----------------------------------------------------------------- |
 | `FILE_STORE_BUCKET`                      | Name of the bucket where release files are stored.                |
-| `FILE_STORE_REGION`, `FILE_STORE_USE_SSL` | Only change these if you use AWS S3 instead of the bundled MinIO. |
+| `FILE_STORE_REGION`, `FILE_STORE_USE_SSL` | Only change these if you use AWS S3 instead of the bundled MinIO (Silo). |
 
 ### 4. Start the services
 
