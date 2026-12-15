@@ -279,7 +279,7 @@ With `envelopeWrites: true`, a missing or invalid KEK stops the Web API at start
 1. Add version 2 to `webApi.encryption.keys` (`openssl rand -base64 32`), keep `currentKeyVersion: 1`, and upgrade. Wait until every pod runs it.
 2. Set `currentKeyVersion: 2` and upgrade again. With one replica, steps 1 and 2 can be one upgrade.
 
-After a few weeks, remove version 1 from `webApi.encryption.keys` and upgrade. Keep a copy of it for as long as you keep backups taken before the rotation: restoring one of them needs it back.
+Keep version 1 in `webApi.encryption.keys`: backups taken before the rotation need it.
 
 ## Data retention
 

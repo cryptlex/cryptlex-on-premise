@@ -166,8 +166,7 @@ The script pulls the latest images and restarts the updated services; average do
 
 ### Rotating the key encryption key (KEK)
 
-1. Add `ENCRYPTION_KEYS_2` to `web-api.env` (generate it with `openssl rand -base64 32` and back it up), set `ENCRYPTION_CURRENTKEYVERSION=2`, and run `docker compose up -d`.
-2. After a few weeks, remove `ENCRYPTION_KEYS_1` and run `docker compose up -d` again. Keep a copy of it for as long as you keep backups taken before the rotation: restoring one of them needs it back.
+Add `ENCRYPTION_KEYS_2` to `web-api.env` (generate it with `openssl rand -base64 32` and back it up), set `ENCRYPTION_CURRENTKEYVERSION=2`, and run `docker compose up -d`. Keep `ENCRYPTION_KEYS_1`: backups taken before the rotation need it.
 
 ## Monitoring
 
