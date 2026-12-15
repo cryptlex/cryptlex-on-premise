@@ -125,10 +125,18 @@ webApi:
   applicationName: MyCompany
   # The license key for your on-premise Cryptlex server.
   serverLicenseKey: <license-key>
-  # Any random string, used to encrypt the RSA private keys and other secrets stored in the database.
+  # Any random string. It only decrypts secrets written before encryption keys were configured
+  # (see "Encryption keys"); never change it once set. Deprecated; will be removed in a future release.
   encryptionKey: <random-string>
   # Same value as encryptionKey. Deprecated; will be removed in a future release.
   rsaPassphrase: <random-string>
+  # Protects the private keys and other secrets stored in the database. See "Encryption keys".
+  encryption:
+    envelopeWrites: true
+    keys:
+      # Generate with `openssl rand -base64 32`, and back it up separately from the database.
+      1: <base64-key>
+    currentKeyVersion: 1
   # Sender settings so the server can send emails.
   email:
     fromAddress: support@mycompany.com
@@ -207,6 +215,9 @@ imageCredentials:
 webApi:
   databaseUrl: "postgres://<user>:<password>@<hostname>:5432/<database-name>"
   encryptionKey: "<random-string>"
+  encryption:
+    keys:
+      1: "<base64-key>"
   email:
     smtp:
       password: "<smtp-password>"
@@ -243,6 +254,45 @@ With HAProxy or NGINX and cert-manager, the chart issues Let's Encrypt staging c
 ### 5. Create your account
 
 Open `https://<adminPortalHost>/auth/signup` in the browser and sign up. Only one account can be created on an on-premise instance.
+
+## Encryption keys
+
+The Web API encrypts the secrets it stores, such as product private keys, SAML certificates, webhook tokens, etc., with data keys kept in the database. Those data keys are encrypted by a master key, the key encryption key (KEK), which is never stored in the database.
+
+> **Back up the KEK separately from the database.** Without it, every stored secret is unreadable for good, including your product private keys, so no license could be signed again. A database backup alone is not enough to restore Cryptlex.
+
+### Providers
+
+| `webApi.encryption.provider` | KEK                                                        | Use                     |
+| ---------------------------- | ---------------------------------------------------------- | ----------------------- |
+| `config` (default)           | `webApi.encryption.keys`, by version                       | Everywhere              |
+| `aws-kms`                    | The AWS KMS key in `webApi.encryption.awsKms.keyId`        | On AWS, if you prefer KMS |
+
+With `aws-kms`, the Web API service account's IAM role needs `kms:Encrypt` and `kms:Decrypt` on the key; set `awsKms.region` if it differs from the pod's region. Protect the key from deletion and from being disabled, and turn on automatic key rotation. `awsKms.accessKey` and `awsKms.secretKey` are only needed without an IAM role.
+
+Choose the provider before the first start with `envelopeWrites: true`. Keys wrapped by one provider can't be unwrapped by the other, so don't switch providers on an install that already has data.
+
+With `envelopeWrites: true`, a missing or invalid KEK stops the Web API at startup, and the account can no longer be moved to Cryptlex Cloud. [Contact us](https://cryptlex.com/contact) if you plan a move.
+
+### Rotating a `config` key encryption key (KEK)
+
+1. Add version 2 to `webApi.encryption.keys` (`openssl rand -base64 32`), keep `currentKeyVersion: 1`, and upgrade. Wait until every pod runs it.
+2. Set `currentKeyVersion: 2` and upgrade again. With one replica, steps 1 and 2 can be one upgrade.
+
+Keep version 1 in `webApi.encryption.keys`: backups taken before the rotation need it.
+
+## Data retention
+
+Activation events and release download events older than their retention period are deleted. Periods are `<n>d`, `<n>m` or `<n>y`; an empty or invalid value uses the default of `2y`:
+
+```yaml
+webApi:
+  dataRetention:
+    activationEvents: "2y"
+    releaseDownloadEvents: "2y"
+    # Set to "updated" to stop recording "updated" activation events.
+    skippedActivationEventTypes: ""
+```
 
 ## Configuring client libraries
 
