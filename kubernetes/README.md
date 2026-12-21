@@ -34,7 +34,6 @@ The chart deploys the following workloads:
 | PostgreSQL      | Database storing all Cryptlex data                     | Single pod; use an external database for production (see below).                            |
 | Valkey          | Cache                                                  | Single pod; supports an external Valkey or Redis instead.                                   |
 | Filestore       | S3-compatible object storage for release files         | Use an external store such as AWS S3; the bundled MinIO runs as a single pod and the MinIO project is in maintenance mode. |
-| RabbitMQ        | Message queue                                          | Disabled by default; requires the [RabbitMQ Cluster Operator](https://www.rabbitmq.com/kubernetes/operator/operator-overview) when enabled in-cluster. |
 
 For a highly available deployment, run the Web API with 3 replicas and use externally managed PostgreSQL and Valkey or Redis; the in-cluster database, cache, and filestore run as single pods, so they are not highly available.
 
@@ -185,7 +184,7 @@ filestore:
   region: <s3-region>
 ```
 
-For all options, including RabbitMQ or AWS SQS, and MaxMind GeoIP, see the chart's default values (after logging in as shown in step 3):
+For all options, including AWS SQS and MaxMind GeoIP, see the chart's default values (after logging in as shown in step 3):
 
 ```bash
 helm show values oci://registry-1.docker.io/cryptlex/cryptlex-enterprise
