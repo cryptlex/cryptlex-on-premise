@@ -164,6 +164,10 @@ From the `docker-compose` directory:
 
 The script pulls the latest images and restarts the updated services; average downtime is under a minute. Check the logs afterwards with `docker compose logs -t -f`.
 
+### Turning on the KEK for an existing install
+
+Installs set up before the KEK was available keep their secrets in the older format until it is turned on. Add `ENCRYPTION_KEYS_1` (generate it with `openssl rand -base64 32` and back it up separately from the database), `ENCRYPTION_CURRENTKEYVERSION=1` and `ENCRYPTION_ENVELOPEWRITES=true` to `web-api.env`, keep `ENCRYPTION_KEY` and `RSA_PASSPHRASE` exactly as they are, and run `./update.sh`. The existing secrets are converted at startup. From then on, a missing or invalid KEK stops the Web API at startup.
+
 ### Rotating the key encryption key (KEK)
 
 Add `ENCRYPTION_KEYS_2` to `web-api.env` (generate it with `openssl rand -base64 32` and back it up), set `ENCRYPTION_CURRENTKEYVERSION=2`, and run `docker compose up -d`. Keep `ENCRYPTION_KEYS_1`: backups taken before the rotation need it.
