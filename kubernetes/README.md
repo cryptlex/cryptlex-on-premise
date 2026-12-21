@@ -278,13 +278,8 @@ With `envelopeWrites: true`, a missing or invalid KEK stops the Web API at start
 
 Installs set up before encryption keys were available keep their secrets in the older format until you turn them on. Keep `encryptionKey` and `rsaPassphrase` exactly as they are: they decrypt the existing secrets, which are then converted at startup. With `aws-kms`, set `provider` and `awsKms` in place of `keys` below.
 
-- **One replica:** add `webApi.encryption.keys` and `currentKeyVersion`, set `envelopeWrites: true`, and upgrade once.
-- **Several replicas:** upgrade three times, waiting each time until every pod runs the new configuration:
-  1. Upgrade to the new chart version, keeping `envelopeWrites: false` (the default).
-  2. Add `webApi.encryption.keys` and `currentKeyVersion`, still with `envelopeWrites: false`, and upgrade.
-  3. Set `envelopeWrites: true` and upgrade.
-
-  A pod without the KEK can't read the secrets that pods with `envelopeWrites: true` have converted.
+1. Upgrade to chart version 3.22.0 or later, keeping `envelopeWrites: false` (the default). Wait until the deployment is updated.
+2. Add `webApi.encryption.keys` and `currentKeyVersion`, set `envelopeWrites: true`, and upgrade.
 
 ### Rotating a `config` key encryption key (KEK)
 
