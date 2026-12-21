@@ -78,7 +78,7 @@ services:
 
   cache:
     image: valkey/valkey:9.1-alpine
-    command: valkey-server --maxmemory 1gb --maxmemory-policy allkeys-lru
+    command: valkey-server --maxmemory 1gb --maxmemory-policy volatile-lru
     expose:
       - "6379"
     networks:

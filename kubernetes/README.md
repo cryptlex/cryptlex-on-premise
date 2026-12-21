@@ -17,7 +17,7 @@ flowchart TB
     ingress --> release[Release Server]
 
     api --> db[("PostgreSQL")]
-    api --> cache[("Cache<br>(Redis / Valkey)")]
+    api --> cache[("Cache<br>(Valkey)")]
     release --> api
     release --> store[("Filestore<br>(S3-compatible)")]
 ```
@@ -32,11 +32,11 @@ The chart deploys the following workloads:
 | Reseller Portal | Web Portal for your resellers                          | Enabled by default.                                                                          |
 | Release Server  | Handles upload and download of releases                | Deployed while `services.filestore.enabled` is `true`. Disable it if you don't use [release management](https://cryptlex.com/docs/release-management/overview). |
 | PostgreSQL      | Database storing all Cryptlex data                     | Single pod; use an external database for production (see below).                            |
-| Redis           | Cache                                                  | Single pod; supports an external Redis-compatible cache such as Valkey instead.             |
+| Valkey          | Cache                                                  | Single pod; supports an external Valkey or Redis instead.                                   |
 | Filestore       | S3-compatible object storage for release files         | Use an external store such as AWS S3; the bundled MinIO runs as a single pod and the MinIO project is in maintenance mode. |
 | RabbitMQ        | Message queue                                          | Disabled by default; requires the [RabbitMQ Cluster Operator](https://www.rabbitmq.com/kubernetes/operator/operator-overview) when enabled in-cluster. |
 
-For a highly available deployment, run the Web API with 3 replicas and use externally managed PostgreSQL and Redis; the in-cluster database, cache, and filestore run as single pods, so they are not highly available.
+For a highly available deployment, run the Web API with 3 replicas and use externally managed PostgreSQL and Valkey or Redis; the in-cluster database, cache, and filestore run as single pods, so they are not highly available.
 
 ## Requirements
 
@@ -162,7 +162,7 @@ certmanager:
 
 The same applies to the deprecated NGINX controller, with `className: nginx`.
 
-For production, use externally managed PostgreSQL, Redis, and an S3-compatible filestore such as AWS S3:
+For production, use externally managed PostgreSQL, Valkey or Redis, and an S3-compatible filestore such as AWS S3:
 
 ```yaml
 services:
