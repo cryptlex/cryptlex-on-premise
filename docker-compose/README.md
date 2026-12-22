@@ -144,10 +144,10 @@ The Web API uses the client's IP address for rate limiting, IP and country restr
 
 If there is another proxy in front, such as Cloudflare or a corporate load balancer, Traefik passes on that proxy's IP address instead of the client's. To fix this:
 
-1. Add the proxy's IP ranges to the `reverse-proxy` `command` section in `docker-compose.yml`, so Traefik keeps its `X-Forwarded-For` header. Cloudflare publishes its ranges at [cloudflare.com/ips](https://www.cloudflare.com/ips/).
+1. By default, Traefik ignores the client IP address sent by the proxy in front of it. Tell Traefik to trust that proxy by adding this line under `reverse-proxy` → `command` in `docker-compose.yml`. Replace the example with all of your proxy's IP ranges; Cloudflare lists its ranges at [cloudflare.com/ips](https://www.cloudflare.com/ips/).
 
    ```yaml
-   - --entrypoints.websecure.forwardedHeaders.trustedIPs=<cidr>,<cidr>
+   - --entrypoints.websecure.forwardedHeaders.trustedIPs=173.245.48.0/20,103.21.244.0/22
    ```
 
 2. Set the number of proxies, including Traefik, in `web-api.env`:
