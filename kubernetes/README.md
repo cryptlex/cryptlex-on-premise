@@ -309,7 +309,15 @@ webApi:
   forwardedHeaders:
     # Cloudflare -> ingress controller -> Web API
     forwardLimit: 2
+
+ingress:
+  # Only accept traffic from the proxy in front. Replace the example with all of its IP ranges.
+  inboundCidrs:
+    - 173.245.48.0/20
+    - 103.21.244.0/22
 ```
+
+Always restrict access when `forwardLimit` is higher than `1`. Otherwise, clients that connect directly to the ingress controller can fake their IP address. `inboundCidrs` applies to all five domains, so they must all go through that proxy. It works with ALB and HAProxy; with NGINX, use a firewall or security group instead.
 
 If the value is too low, every client appears to have the proxy's IP address. If it is too high, clients can fake theirs. To check it, activate a license and confirm that the activation shows the client's public IP address in the Admin Portal.
 
