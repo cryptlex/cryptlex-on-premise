@@ -100,6 +100,7 @@ Run all commands in this guide from the `docker-compose` directory.
 | `DATARETENTION_ACTIVATIONEVENTS` | Optional, how long activation events are kept before they're deleted: `<n>d`, `<n>m` or `<n>y`. Default `2y`. |
 | `DATARETENTION_RELEASEDOWNLOADEVENTS` | Optional, how long release download events are kept, in the same format. Default `2y`. |
 | `DATARETENTION_SKIPPEDACTIVATIONEVENTTYPES` | Optional, set to `updated` to stop recording "updated" activation events. |
+| `FORWARDEDHEADERS_FORWARDLIMIT` | Number of proxies in front of the Web API: `1` for Traefik alone. Change it only if you [use another proxy in front of Traefik](#using-another-proxy-in-front-of-traefik). Always set it; a future release will default to `1`. |
 
 Additionally, configure the `SMTP_*` and `EMAIL_*` sender settings so the server can send emails.
 
@@ -136,6 +137,28 @@ Open `https://<ADMIN_PORTAL_DOMAIN>/auth/signup` in the browser and sign up. Onl
 ## Custom SSL certificates
 
 To use your own SSL certificates instead of Let's Encrypt, follow the steps in [ssl/README](ssl/README).
+
+## Using another proxy in front of Traefik
+
+The Web API uses the client's IP address for rate limiting, IP and country restrictions, activation records, and audit logs. The default setup handles this when clients connect directly to Traefik.
+
+If there is another proxy in front, such as Cloudflare or a corporate load balancer, Traefik passes on that proxy's IP address instead of the client's. To fix this:
+
+1. Add the proxy's IP ranges to the `reverse-proxy` `command` section in `docker-compose.yml`, so Traefik keeps its `X-Forwarded-For` header. Cloudflare publishes its ranges at [cloudflare.com/ips](https://www.cloudflare.com/ips/).
+
+   ```yaml
+   - --entrypoints.websecure.forwardedHeaders.trustedIPs=<cidr>,<cidr>
+   ```
+
+2. Set the number of proxies, including Traefik, in `web-api.env`:
+
+   ```bash
+   FORWARDEDHEADERS_FORWARDLIMIT=2
+   ```
+
+3. Run `docker compose up -d`.
+
+Never set the limit higher than the number of proxies: clients could then fake their IP address. To check the setup, activate a license and confirm that the activation shows the client's public IP address in the Admin Portal.
 
 ## Configuring client libraries
 

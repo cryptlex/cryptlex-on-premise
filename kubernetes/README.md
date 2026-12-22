@@ -136,6 +136,9 @@ webApi:
       # Generate with `openssl rand -base64 32`, and back it up separately from the database.
       1: <base64-key>
     currentKeyVersion: 1
+  # Number of proxies in front of the Web API, including the ingress controller. See "Client IP addresses".
+  forwardedHeaders:
+    forwardLimit: 1
   # Sender settings so the server can send emails.
   email:
     fromAddress: support@mycompany.com
@@ -292,6 +295,23 @@ webApi:
     # Set to "updated" to stop recording "updated" activation events.
     skippedActivationEventTypes: ""
 ```
+
+## Client IP addresses
+
+The Web API uses the client's IP address for rate limiting, IP and country restrictions, activation records, and audit logs. It reads the address from the `X-Forwarded-For` header set by your ingress controller. Set `webApi.forwardedHeaders.forwardLimit` to `1` when the ingress controller is the only proxy.
+
+Always set this value. A future release will default to `1`, so installs with more proxies need the correct value before then.
+
+If there is another proxy in front of the ingress controller, such as Cloudflare or a corporate load balancer, configure the ingress controller to trust that proxy and keep its `X-Forwarded-For` header. Then set `forwardLimit` to the total number of proxies that add an address to the header:
+
+```yaml
+webApi:
+  forwardedHeaders:
+    # Cloudflare -> ingress controller -> Web API
+    forwardLimit: 2
+```
+
+If the value is too low, every client appears to have the proxy's IP address. If it is too high, clients can fake theirs. To check it, activate a license and confirm that the activation shows the client's public IP address in the Admin Portal.
 
 ## Configuring client libraries
 
