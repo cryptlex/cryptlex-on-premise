@@ -276,6 +276,13 @@ Choose the provider before the first start with `envelopeWrites: true`. Keys wra
 
 With `envelopeWrites: true`, a missing or invalid KEK stops the Web API at startup, and the account can no longer be moved to Cryptlex Cloud. [Contact us](https://cryptlex.com/contact) if you plan a move.
 
+### Turning on encryption keys for an existing install
+
+Installs set up before encryption keys were available keep their secrets in the older format until you turn them on. Keep `encryptionKey` and `rsaPassphrase` exactly as they are: they decrypt the existing secrets, which are then converted at startup. With `aws-kms`, set `provider` and `awsKms` in place of `keys` below.
+
+1. Upgrade to chart version 3.22.0 or later, keeping `envelopeWrites: false` (the default). Wait until the deployment is updated.
+2. Add `webApi.encryption.keys` and `currentKeyVersion`, set `envelopeWrites: true`, and upgrade.
+
 ### Rotating a `config` key encryption key (KEK)
 
 1. Add version 2 to `webApi.encryption.keys` (`openssl rand -base64 32`), keep `currentKeyVersion: 1`, and upgrade. Wait until every pod runs it.
