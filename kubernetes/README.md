@@ -386,6 +386,18 @@ webApi:
 
 `webApi.newRelic.applicationName` is optional and only needed if your backend is New Relic.
 
+To keep client IP addresses or other values out of the exported logs, list the log attributes to rewrite under `webApi.logging.redaction` (chart 3.22.9 or later):
+
+```yaml
+webApi:
+  logging:
+    redaction:
+      # Shortened to IPv4 /24 and IPv6 /48, as comma-separated attribute names.
+      anonymizeIp: "client.address"
+      # Replaced with [Redacted], as comma-separated attribute names.
+      redact: ""
+```
+
 ## Support
 
 For assistance, enterprise inquiries, or deployment guidance, [contact us](https://cryptlex.com/contact).
