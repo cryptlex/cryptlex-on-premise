@@ -383,6 +383,8 @@ webApi:
     otlpHeaders:
       - api-key: <key>
   logging:
+    # Information (default), Warning, Error, Debug, Critical or None.
+    logLevel: "Information"
     redaction:
       # Optional: shorten the client IP in exported logs (IPv4 to /24, IPv6 to /48).
       anonymizeIp: "client.address"
