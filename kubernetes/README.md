@@ -382,33 +382,13 @@ webApi:
     # The chart sends them to the backend as comma-separated key=value pairs.
     otlpHeaders:
       - api-key: <key>
+  logging:
+    redaction:
+      # Optional: shorten the client IP in exported logs (IPv4 to /24, IPv6 to /48).
+      anonymizeIp: "client.address"
 ```
 
 `webApi.newRelic.applicationName` is optional and only needed if your backend is New Relic.
-
-### Log redaction
-
-Exported log lines include the client's IP address in the `client.address` attribute. To shorten it, or hide other attributes, before export, list the attribute names under `webApi.logging.redaction`:
-
-```yaml
-webApi:
-  logging:
-    redaction:
-      # Comma-separated attribute names whose IP address is shortened: IPv4 to /24, IPv6 to /48.
-      # A value that isn't an IP address is replaced with [Redacted].
-      anonymizeIp: "client.address"
-      # Comma-separated attribute names whose value is replaced with [Redacted].
-      redact: ""
-```
-
-- Listed values are also replaced wherever they appear in the log message.
-- Exception messages and stack traces are not redacted.
-- An attribute listed under both settings stops the Web API from starting.
-- Console output is unchanged: it prints only the message text, not attributes such as `client.address`.
-
-### Client IP addresses in stored records
-
-To store shortened client IP addresses in the database as well, turn on `anonymizeIpAddress` on a license, or on a license template so new licenses copy it. Activations, activation events and release downloads of that license then store the IP shortened (IPv4 to `/24`, IPv6 to `/48`). The location (country, region, city) is still stored, and IP allow and deny lists and country rules still check the full address. Turning it on doesn't change records that are already stored.
 
 ## Support
 
