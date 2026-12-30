@@ -213,6 +213,8 @@ To enable it, uncomment and set the following variables in `web-api.env`:
 | `OTEL_ENABLEMETRICS`           | Set to `true` to export metrics.                                       |
 | `OTEL_ENABLETRACES`            | Set to `true` to export traces.                                        |
 | `OTEL_EXPORTER_OTLP_HEADERS`   | Headers for backend authentication, as comma-separated `key=value` pairs. |
+| `LOGGING_LOGLEVEL_DEFAULT` | Optional, log level: `Information` (default), `Warning`, `Error`, `Debug`, `Critical` or `None`. |
+| `LOGGING_REDACTION_ANONYMIZEIP` | Optional, set to `client.address` to shorten the client IP in exported logs (IPv4 to `/24`, IPv6 to `/48`). |
 
 ## Support
 
