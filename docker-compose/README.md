@@ -214,6 +214,24 @@ To enable it, uncomment and set the following variables in `web-api.env`:
 | `OTEL_ENABLETRACES`            | Set to `true` to export traces.                                        |
 | `OTEL_EXPORTER_OTLP_HEADERS`   | Headers for backend authentication, as comma-separated `key=value` pairs. |
 
+### Log redaction
+
+Exported log lines include the client's IP address in the `client.address` attribute. To shorten it, or hide other attributes, before export, set these in `web-api.env`:
+
+| Variable                        | Description                                                            |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| `LOGGING_REDACTION_ANONYMIZEIP` | Optional, comma-separated log attribute names whose IP address is shortened before export: IPv4 to `/24`, IPv6 to `/48`. For example `client.address`. A value that isn't an IP address is replaced with `[Redacted]`. |
+| `LOGGING_REDACTION_REDACT`      | Optional, comma-separated log attribute names whose value is replaced with `[Redacted]` before export. |
+
+- Listed values are also replaced wherever they appear in the log message.
+- Exception messages and stack traces are not redacted.
+- An attribute listed under both settings stops the Web API from starting.
+- Console output is unchanged: it prints only the message text, not attributes such as `client.address`.
+
+### Client IP addresses in stored records
+
+To store shortened client IP addresses in the database as well, turn on `anonymizeIpAddress` on a license, or on a license template so new licenses copy it. Activations, activation events and release downloads of that license then store the IP shortened (IPv4 to `/24`, IPv6 to `/48`). The location (country, region, city) is still stored, and IP allow and deny lists and country rules still check the full address. Turning it on doesn't change records that are already stored.
+
 ## Support
 
 For assistance, enterprise inquiries, or deployment guidance, [contact us](https://cryptlex.com/contact).
